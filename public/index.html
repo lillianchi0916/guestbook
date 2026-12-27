@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>留言板</title>
+  <style>
+    body { font-family: sans-serif; background: #f5f7fa; margin: 0; }
+    main { max-width: 520px; margin: 0 auto; padding: 24px 16px; }
+    form { display: flex; flex-direction: column; gap: 8px; }
+    input, textarea { padding: 10px; font-size: 16px; }
+    button { padding: 10px; font-size: 16px; cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { background: #fff; border: 1px solid #dde; border-radius: 8px;
+         padding: 12px; margin-top: 12px; }
+    li p { margin: 6px 0; }
+    small { color: #889; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>留言板</h1>
+    <form id="form">
+      <input id="nameInput" placeholder="你的名字" maxlength="20" required>
+      <textarea id="textInput" placeholder="想說的話" maxlength="200" required></textarea>
+      <button>送出留言</button>
+    </form>
+    <ul id="list"></ul>
+  </main>
+
+  <script>
+    const form = document.getElementById("form");
+    const nameInput = document.getElementById("nameInput");
+    const textInput = document.getElementById("textInput");
+    const list = document.getElementById("list");
+
+    // 向後端要所有留言,並顯示在畫面上
+async function loadMessages() {
+  const res = await fetch("/api/messages");
+  const messages = await res.json();
+  list.innerHTML = "";
+  for (const m of messages) { // 後端已經排好順序,不需要再 reverse
+    const li = document.createElement("li");
+    const who = document.createElement("strong");
+    const body = document.createElement("p");
+    const when = document.createElement("small");
+    const del = document.createElement("button");
+    who.textContent = m.name;
+    body.textContent = m.text;
+    when.textContent = new Date(m.time).toLocaleString("zh-TW");
+    del.textContent = "刪除";
+    del.addEventListener("click", () => deleteMessage(m.id));
+    li.append(who, body, when, del);
+    list.append(li);
+  }
+}
+
+// 刪除指定編號的留言
+async function deleteMessage(id) {
+  const password = prompt("請輸入管理密碼");
+  if (!password) return; // 按取消就什麼都不做
+  const res = await fetch("/api/messages/" + id, {
+    method: "DELETE",
+    headers: { "x-admin-password": password }
+  });
+  if (!res.ok) {
+    const data = await res.json();
+    alert(data.error);
+    return;
+  }
+  loadMessages(); // 刪除成功後重新載入畫面
+}
+
+    // 按下送出時,把留言傳給後端
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); // 阻止表單的預設行為(整頁重新載入)
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: nameInput.value, text: textInput.value })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error);
+        return;
+      }
+      textInput.value = "";
+      loadMessages(); // 送出成功後重新載入留言
+    });
+
+    loadMessages(); // 網頁一打開就先載入留言
+  </script>
+</body>
+</html>
